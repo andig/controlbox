@@ -225,16 +225,9 @@ func (h *controlbox) ServiceUpdated(identity shipapi.ServiceIdentity) {
 }
 
 func (h *controlbox) ServicePairingDetailUpdate(identity shipapi.ServiceIdentity, detail *shipapi.ConnectionStateDetail) {
-	h.mutex.Lock()
-	selected := identity.SKI == remoteSki
-	h.mutex.Unlock()
-
-	if selected && detail.State() == shipapi.ConnectionStateRemoteDeniedTrust {
-		fmt.Println("The remote service denied trust. Exiting.")
-		h.myService.CancelPairing(identity)
-		h.myService.UnregisterRemoteService(identity)
-		h.myService.Shutdown()
-		os.Exit(1)
+	// keep running: a restarting remote (e.g. evcc) may deny trust only temporarily
+	if detail.State() == shipapi.ConnectionStateRemoteDeniedTrust {
+		fmt.Println("The remote service denied trust: " + identity.SKI)
 	}
 
 	frontend.sendNotification("", ServiceListChanged, "")
