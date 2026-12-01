@@ -358,43 +358,43 @@ func (h *controlbox) OnLPCEvent(ski string, device spineapi.DeviceRemoteInterfac
 	case lpc.UseCaseSupportUpdate:
 		readData(h, entity, []string{"LPC"})
 
+	// the frontend keeps values per ski, the local limit state belongs to the selected device only
 	case lpc.DataUpdateLimit:
 		if currentLimit, err := h.uclpc.ConsumptionLimit(entity); err == nil {
+			fmt.Println("Event lpc.DataUpdateLimit", ski, currentLimit.Value, "W, active:", currentLimit.IsActive, currentLimit.Duration)
+
 			if ski == remoteSki {
-				fmt.Println("Event lpc.DataUpdateLimit", ski, currentLimit.Value)
-
 				h.consumptionLimits = currentLimit
-
-				if currentLimit.IsActive {
-					fmt.Println("New consumption limit received: active,", currentLimit.Value, "W,", currentLimit.Duration)
-				} else {
-					fmt.Println("New consumption limit received: inactive,", currentLimit.Value, "W,", currentLimit.Duration)
-				}
-				frontend.sendLimit(ski, GetConsumptionLimit, "LPC", ucapi.LoadLimit{
-					IsActive: currentLimit.IsActive,
-					Duration: currentLimit.Duration / time.Second,
-					Value:    currentLimit.Value})
 			}
+
+			frontend.sendLimit(ski, GetConsumptionLimit, "LPC", ucapi.LoadLimit{
+				IsActive: currentLimit.IsActive,
+				Duration: currentLimit.Duration / time.Second,
+				Value:    currentLimit.Value})
 		}
 	case lpc.DataUpdateFailsafeConsumptionActivePowerLimit:
 		if limit, err := h.uclpc.FailsafeConsumptionActivePowerLimit(entity); err == nil {
+			fmt.Println("Event lpc.DataUpdateFailsafeConsumptionActivePowerLimit", ski, limit)
+
 			if ski == remoteSki {
-				fmt.Println("Event lpc.DataUpdateFailsafeConsumptionActivePowerLimit", ski, limit)
-
 				h.consumptionFailsafeLimits.Value = limit
-
-				frontend.sendValue(ski, GetConsumptionFailsafeValue, "LPC", limit)
 			}
+
+			frontend.sendValue(ski, GetConsumptionFailsafeValue, "LPC", limit)
 		}
 	case lpc.DataUpdateFailsafeDurationMinimum:
 		if duration, err := h.uclpc.FailsafeDurationMinimum(entity); err == nil {
+			fmt.Println("Event lpc.DataUpdateFailsafeDurationMinimum", ski, duration)
+
 			if ski == remoteSki {
-				fmt.Println("Event lpc.DataUpdateFailsafeDurationMinimum", ski, duration)
-
 				h.consumptionFailsafeLimits.Duration = duration
-
-				frontend.sendValue(ski, GetConsumptionFailsafeDuration, "LPC", float64(duration/time.Second))
 			}
+
+			frontend.sendValue(ski, GetConsumptionFailsafeDuration, "LPC", float64(duration/time.Second))
+		}
+	case lpc.DataUpdatePowerConsumptionNominalMax:
+		if nominal, err := h.uclpc.ConsumptionNominalMax(entity); err == nil {
+			frontend.sendValue(ski, GetConsumptionNominalMax, "LPC", nominal)
 		}
 		// TODO
 	// case lpc.DataUpdateHeartbeat:
@@ -478,44 +478,43 @@ func (h *controlbox) OnLPPEvent(ski string, device spineapi.DeviceRemoteInterfac
 	case lpp.UseCaseSupportUpdate:
 		readData(h, entity, []string{"LPP"})
 
+	// the frontend keeps values per ski, the local limit state belongs to the selected device only
 	case lpp.DataUpdateLimit:
 		if currentLimit, err := h.uclpp.ProductionLimit(entity); err == nil {
+			fmt.Println("Event lpp.DataUpdateLimit", ski, currentLimit.Value, "W, active:", currentLimit.IsActive, currentLimit.Duration)
+
 			if ski == remoteSki {
-				fmt.Println("Event lpp.DataUpdateLimit", ski, currentLimit.Value)
-
 				h.productionLimits = currentLimit
-
-				if currentLimit.IsActive {
-					fmt.Println("New production limit received: active,", currentLimit.Value, "W,", currentLimit.Duration)
-				} else {
-					fmt.Println("New production limit received: inactive,", currentLimit.Value, "W,", currentLimit.Duration)
-				}
-
-				frontend.sendLimit(ski, GetProductionLimit, "LPP", ucapi.LoadLimit{
-					IsActive: currentLimit.IsActive,
-					Duration: currentLimit.Duration / time.Second,
-					Value:    currentLimit.Value})
 			}
+
+			frontend.sendLimit(ski, GetProductionLimit, "LPP", ucapi.LoadLimit{
+				IsActive: currentLimit.IsActive,
+				Duration: currentLimit.Duration / time.Second,
+				Value:    currentLimit.Value})
 		}
 	case lpp.DataUpdateFailsafeProductionActivePowerLimit:
 		if limit, err := h.uclpp.FailsafeProductionActivePowerLimit(entity); err == nil {
+			fmt.Println("Event lpp.DataUpdateFailsafeProductionActivePowerLimit", ski, limit)
+
 			if ski == remoteSki {
-				fmt.Println("Event lpp.DataUpdateFailsafeProductionActivePowerLimit", ski, limit)
-
 				h.productionFailsafeLimits.Value = limit
-
-				frontend.sendValue(ski, GetProductionFailsafeValue, "LPP", limit)
 			}
+
+			frontend.sendValue(ski, GetProductionFailsafeValue, "LPP", limit)
 		}
 	case lpp.DataUpdateFailsafeDurationMinimum:
 		if duration, err := h.uclpp.FailsafeDurationMinimum(entity); err == nil {
+			fmt.Println("Event lpp.DataUpdateFailsafeDurationMinimum", ski, duration)
+
 			if ski == remoteSki {
-				fmt.Println("Event lpp.DataUpdateFailsafeDurationMinimum", ski, duration)
-
 				h.productionFailsafeLimits.Duration = duration
-
-				frontend.sendValue(ski, GetProductionFailsafeDuration, "LPP", float64(duration/time.Second))
 			}
+
+			frontend.sendValue(ski, GetProductionFailsafeDuration, "LPP", float64(duration/time.Second))
+		}
+	case lpp.DataUpdatePowerProductionNominalMax:
+		if nominal, err := h.uclpp.ProductionNominalMax(entity); err == nil {
+			frontend.sendValue(ski, GetProductionNominalMax, "LPP", nominal)
 		}
 		// TODO
 	// case lpp.DataUpdateHeartbeat:
