@@ -42,15 +42,7 @@ jobs:
           args: --timeout=3m --issues-exit-code=0 ./...
 
       - name: Test
-        run: go test -race -v -coverprofile=coverage_temp.out  -covermode=atomic ./...
-
-      - name: Remove mocks and examples from coverage
-        run: grep -v -e "/eebus-go/mocks/" -e "/eebus-go/usecases/mocks/" -e "/eebus-go/examples/" coverage_temp.out > coverage.out
-
-      - name: Send coverage
-        uses: coverallsapp/github-action@v2
-        with:
-          file: coverage.out
+        run: go test -race -v ./...
 
       - name: Run Gosec Security Scanner
         uses: securego/gosec@v2.28.0
