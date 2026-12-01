@@ -7,6 +7,7 @@ import (
 
 	ucapi "github.com/enbility/eebus-go/usecases/api"
 	shipapi "github.com/enbility/ship-go/api"
+	"github.com/enbility/spine-go/model"
 	"github.com/gorilla/websocket"
 )
 
@@ -66,7 +67,14 @@ func (websocketClient *WebsocketClient) sendValue(ski string, messageType int, u
 	return websocketClient.sendMessage(answer)
 }
 
-func (websocketClient *WebsocketClient) sendValueArr(ski string, messageType int, useCase string, values []float64) error {
+func (websocketClient *WebsocketClient) sendValueArr(ski string, messageType int, useCase string, perPhase map[model.ElectricalConnectionPhaseNameType]float64) error {
+	var values []float64
+	for _, phase := range []model.ElectricalConnectionPhaseNameType{model.ElectricalConnectionPhaseNameTypeA, model.ElectricalConnectionPhaseNameTypeB, model.ElectricalConnectionPhaseNameTypeC} {
+		if v, ok := perPhase[phase]; ok {
+			values = append(values, v)
+		}
+	}
+
 	answer := Message{
 		SKI:     ski,
 		Type:    messageType,
