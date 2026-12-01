@@ -323,17 +323,6 @@ func (h *controlbox) sendConsumptionFailsafeDuration(entity spineapi.EntityRemot
 	fmt.Println("Sent consumption failsafe duration to", entity.Device().Ski(), "with msgCounter", msgCounter)
 }
 
-func (h *controlbox) readConsumptionNominalMax(entity spineapi.EntityRemoteInterface) {
-	nominal, err := h.uclpc.ConsumptionNominalMax(entity)
-
-	if err != nil {
-		fmt.Println("Failed to get consumption nominal max", err)
-		return
-	}
-
-	frontend.sendValue(entity.Device().Ski(), GetConsumptionNominalMax, "LPC", nominal)
-}
-
 func (h *controlbox) OnLPCEvent(ski string, device spineapi.DeviceRemoteInterface, entity spineapi.EntityRemoteInterface, event api.EventType) {
 	if entity == nil {
 		return
@@ -399,7 +388,6 @@ func (h *controlbox) OnLPCEvent(ski string, device spineapi.DeviceRemoteInterfac
 		// TODO
 	// case lpc.DataUpdateHeartbeat:
 	// 	if ski == remoteSki {
-	// 		h.readConsumptionNominalMax(entity)
 	// 		frontend.sendNotification(ski, GetConsumptionHeartbeat, "LPC")
 	// 	}
 	default:
@@ -441,17 +429,6 @@ func (h *controlbox) sendProductionFailsafeDuration(entity spineapi.EntityRemote
 		return
 	}
 	fmt.Println("Sent production failsafe duration to", entity.Device().Ski(), "with msgCounter", msgCounter)
-}
-
-func (h *controlbox) readProductionNominalMax(entity spineapi.EntityRemoteInterface) {
-	nominal, err := h.uclpp.ProductionNominalMax(entity)
-
-	if err != nil {
-		fmt.Println("Failed to get production nominal max", err)
-		return
-	}
-
-	frontend.sendValue(entity.Device().Ski(), GetProductionNominalMax, "LPP", nominal)
 }
 
 func (h *controlbox) OnLPPEvent(ski string, device spineapi.DeviceRemoteInterface, entity spineapi.EntityRemoteInterface, event api.EventType) {
@@ -520,7 +497,6 @@ func (h *controlbox) OnLPPEvent(ski string, device spineapi.DeviceRemoteInterfac
 		// TODO
 	// case lpp.DataUpdateHeartbeat:
 	// 	if ski == remoteSki {
-	// 		h.readProductionNominalMax(entity)
 	// 		frontend.sendNotification(ski, GetProductionHeartbeat, "LPP")
 	// 	}
 	default:
