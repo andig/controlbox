@@ -7,19 +7,19 @@ import (
 
 // Logging interface
 
-func (h *controlbox) Trace(args ...interface{}) {
+func (h *controlbox) Trace(_ ...interface{}) {
 	// h.print("TRACE", args...)
 }
 
-func (h *controlbox) Tracef(format string, args ...interface{}) {
+func (h *controlbox) Tracef(_ string, _ ...interface{}) {
 	// h.printFormat("TRACE", format, args...)
 }
 
-func (h *controlbox) Debug(args ...interface{}) {
+func (h *controlbox) Debug(_ ...interface{}) {
 	// h.print("DEBUG", args...)
 }
 
-func (h *controlbox) Debugf(format string, args ...interface{}) {
+func (h *controlbox) Debugf(_ string, _ ...interface{}) {
 	// h.printFormat("DEBUG", format, args...)
 }
 

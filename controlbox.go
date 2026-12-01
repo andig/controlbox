@@ -185,7 +185,7 @@ func (h *controlbox) run() {
 
 // EEBUSServiceHandler
 
-func (h *controlbox) RemoteServiceConnected(service api.ServiceInterface, identity shipapi.ServiceIdentity) {
+func (h *controlbox) RemoteServiceConnected(_ api.ServiceInterface, identity shipapi.ServiceIdentity) {
 	fmt.Println("RemoteServiceConnected: " + identity.SKI)
 
 	h.mutex.Lock()
@@ -196,7 +196,7 @@ func (h *controlbox) RemoteServiceConnected(service api.ServiceInterface, identi
 	frontend.sendText(SelectService, identity.SKI)
 }
 
-func (h *controlbox) RemoteServiceDisconnected(service api.ServiceInterface, identity shipapi.ServiceIdentity) {
+func (h *controlbox) RemoteServiceDisconnected(_ api.ServiceInterface, identity shipapi.ServiceIdentity) {
 	fmt.Println("RemoteServiceDisconnected: " + identity.SKI)
 
 	h.mutex.Lock()
@@ -206,7 +206,7 @@ func (h *controlbox) RemoteServiceDisconnected(service api.ServiceInterface, ide
 	frontend.sendNotification("", ServiceListChanged, "")
 }
 
-func (h *controlbox) VisibleRemoteMdnsServicesUpdated(service api.ServiceInterface, entries []shipapi.RemoteMdnsService) {
+func (h *controlbox) VisibleRemoteMdnsServicesUpdated(_ api.ServiceInterface, entries []shipapi.RemoteMdnsService) {
 	fmt.Print("VisibleRemoteMdnsServicesUpdated, count: ")
 	fmt.Println(len(entries))
 
@@ -221,7 +221,7 @@ func (h *controlbox) VisibleRemoteMdnsServicesUpdated(service api.ServiceInterfa
 	frontend.sendNotification("", ServiceListChanged, "")
 }
 
-func (h *controlbox) ServiceUpdated(identity shipapi.ServiceIdentity) {
+func (h *controlbox) ServiceUpdated(_ shipapi.ServiceIdentity) {
 }
 
 func (h *controlbox) ServicePairingDetailUpdate(identity shipapi.ServiceIdentity, detail *shipapi.ConnectionStateDetail) {
@@ -233,15 +233,15 @@ func (h *controlbox) ServicePairingDetailUpdate(identity shipapi.ServiceIdentity
 	frontend.sendNotification("", ServiceListChanged, "")
 }
 
-func (h *controlbox) ServiceAutoTrusted(service api.ServiceInterface, identity shipapi.ServiceIdentity) {
+func (h *controlbox) ServiceAutoTrusted(_ api.ServiceInterface, identity shipapi.ServiceIdentity) {
 	fmt.Println("ServiceAutoTrusted: " + identity.ShipID)
 }
 
-func (h *controlbox) ServiceAutoTrustFailed(service api.ServiceInterface, identity shipapi.ServiceIdentity, reason error) {
+func (h *controlbox) ServiceAutoTrustFailed(_ api.ServiceInterface, identity shipapi.ServiceIdentity, reason error) {
 	fmt.Println("ServiceAutoTrustFailed: "+identity.ShipID+":", reason)
 }
 
-func (h *controlbox) ServiceAutoTrustRemoved(service api.ServiceInterface, identity shipapi.ServiceIdentity, reason string) {
+func (h *controlbox) ServiceAutoTrustRemoved(_ api.ServiceInterface, identity shipapi.ServiceIdentity, reason string) {
 	fmt.Println("ServiceAutoTrustRemoved: " + identity.ShipID + ": " + reason)
 }
 
@@ -290,7 +290,7 @@ func (h *controlbox) updateUseCaseInfos(ski string, device spineapi.DeviceRemote
 // LPC Event Handler
 
 func (h *controlbox) sendConsumptionLimit(entity spineapi.EntityRemoteInterface) {
-	resultCB := func(msg model.ResultDataType, msgCounter model.MsgCounterType) {
+	resultCB := func(msg model.ResultDataType, _ model.MsgCounterType) {
 		if *msg.ErrorNumber == model.ErrorNumberTypeNoError {
 			fmt.Println("Consumption limit accepted.")
 		} else {
@@ -398,7 +398,7 @@ func (h *controlbox) OnLPCEvent(ski string, device spineapi.DeviceRemoteInterfac
 // LPP Event Handler
 
 func (h *controlbox) sendProductionLimit(entity spineapi.EntityRemoteInterface) {
-	resultCB := func(msg model.ResultDataType, msgCounter model.MsgCounterType) {
+	resultCB := func(msg model.ResultDataType, _ model.MsgCounterType) {
 		if *msg.ErrorNumber == model.ErrorNumberTypeNoError {
 			fmt.Println("Production limit accepted.")
 		} else {
