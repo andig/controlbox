@@ -214,8 +214,8 @@ func serveWs(h *controlbox, w http.ResponseWriter, r *http.Request) {
 	sendData(h, "", "")
 	h.mutex.Unlock()
 
-	if err := reader(h, ws); err != nil {
-		log.Println(err)
+	if err := reader(h, ws); !isClose(err) {
+		log.Println("websocket read error:", err)
 	}
 }
 

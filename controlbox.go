@@ -156,8 +156,7 @@ func (h *controlbox) run() {
 	h.myService.SetLogging(h)
 
 	if err = h.myService.Setup(); err != nil {
-		fmt.Println(err)
-		return
+		log.Fatal(err)
 	}
 
 	// trust every remote service, as the old SetTrusted-on-discovery did.
@@ -166,21 +165,22 @@ func (h *controlbox) run() {
 
 	localEntity := h.myService.LocalDevice().EntityForType(model.EntityTypeTypeGridGuard)
 	h.uclpc = lpc.NewLPC(localEntity, h.OnLPCEvent)
-	h.myService.AddUseCase(h.uclpc)
-
 	h.uclpp = lpp.NewLPP(localEntity, h.OnLPPEvent)
-	h.myService.AddUseCase(h.uclpp)
-
 	h.ucmgcp = mgcp.NewMGCP(localEntity, h.OnMGCPEvent)
-	h.myService.AddUseCase(h.ucmgcp)
-
 	h.ucmpc = mpc.NewMPC(localEntity, h.OnMPCEvent)
-	h.myService.AddUseCase(h.ucmpc)
+
+	for _, uc := range []api.UseCaseInterface{h.uclpc, h.uclpp, h.ucmgcp, h.ucmpc} {
+		if err := h.myService.AddUseCase(uc); err != nil {
+			log.Fatal(err)
+		}
+	}
 
 	h.remoteInfos = map[string]RemoteInfo{}
 	h.useCaseInfos = map[string][]UseCaseInfo{}
 
-	h.myService.Start()
+	if err := h.myService.Start(); err != nil {
+		log.Fatal(err)
+	}
 }
 
 // EEBUSServiceHandler

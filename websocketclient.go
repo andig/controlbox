@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"log"
 	"sync"
 
@@ -24,57 +23,59 @@ func (websocketClient *WebsocketClient) setConn(ws *websocket.Conn) {
 	websocketClient.websocket = ws
 }
 
-func (websocketClient *WebsocketClient) sendMessage(msg interface{}) error {
+// sendMessage is best effort: updates are dropped while no frontend is connected and write errors are logged
+func (websocketClient *WebsocketClient) sendMessage(msg interface{}) {
 	websocketClient.mutex.Lock()
 	defer websocketClient.mutex.Unlock()
 
 	if websocketClient.websocket == nil {
-		return errors.New("no frontend connected")
+		return
 	}
 
-	err := websocketClient.websocket.WriteJSON(msg)
-	if err != nil {
-		if !websocket.IsCloseError(err,
-			websocket.CloseNormalClosure,
-			websocket.CloseGoingAway,
-			websocket.CloseNoStatusReceived,
-		) {
+	if err := websocketClient.websocket.WriteJSON(msg); err != nil {
+		if !isClose(err) {
 			log.Println("websocket write error:", err)
 		}
 		websocketClient.websocket = nil
 	}
-
-	return err
 }
 
-func (websocketClient *WebsocketClient) sendNotification(ski string, messageType int, uc string) error {
+func isClose(err error) bool {
+	return websocket.IsCloseError(err,
+		websocket.CloseNormalClosure,
+		websocket.CloseGoingAway,
+		websocket.CloseNoStatusReceived,
+	)
+}
+
+func (websocketClient *WebsocketClient) sendNotification(ski string, messageType int, uc string) {
 	answer := Message{
 		SKI:     ski,
 		Type:    messageType,
 		UseCase: uc}
 
-	return websocketClient.sendMessage(answer)
+	websocketClient.sendMessage(answer)
 }
 
-func (websocketClient *WebsocketClient) sendText(messageType int, text string) error {
+func (websocketClient *WebsocketClient) sendText(messageType int, text string) {
 	answer := Message{
 		Type: messageType,
 		Text: text}
 
-	return websocketClient.sendMessage(answer)
+	websocketClient.sendMessage(answer)
 }
 
-func (websocketClient *WebsocketClient) sendValue(ski string, messageType int, useCase string, value float64) error {
+func (websocketClient *WebsocketClient) sendValue(ski string, messageType int, useCase string, value float64) {
 	answer := Message{
 		SKI:     ski,
 		Type:    messageType,
 		Value:   value,
 		UseCase: useCase}
 
-	return websocketClient.sendMessage(answer)
+	websocketClient.sendMessage(answer)
 }
 
-func (websocketClient *WebsocketClient) sendValueArr(ski string, messageType int, useCase string, perPhase map[model.ElectricalConnectionPhaseNameType]float64) error {
+func (websocketClient *WebsocketClient) sendValueArr(ski string, messageType int, useCase string, perPhase map[model.ElectricalConnectionPhaseNameType]float64) {
 	var values []float64
 	for _, phase := range []model.ElectricalConnectionPhaseNameType{model.ElectricalConnectionPhaseNameTypeA, model.ElectricalConnectionPhaseNameTypeB, model.ElectricalConnectionPhaseNameTypeC} {
 		if v, ok := perPhase[phase]; ok {
@@ -88,28 +89,28 @@ func (websocketClient *WebsocketClient) sendValueArr(ski string, messageType int
 		Values:  values,
 		UseCase: useCase}
 
-	return websocketClient.sendMessage(answer)
+	websocketClient.sendMessage(answer)
 }
 
-func (websocketClient *WebsocketClient) sendLimit(ski string, messageType int, useCase string, limit ucapi.LoadLimit) error {
+func (websocketClient *WebsocketClient) sendLimit(ski string, messageType int, useCase string, limit ucapi.LoadLimit) {
 	answer := Message{
 		SKI:     ski,
 		Type:    messageType,
 		Limit:   limit,
 		UseCase: useCase}
 
-	return websocketClient.sendMessage(answer)
+	websocketClient.sendMessage(answer)
 }
 
-func (websocketClient *WebsocketClient) sendServiceList(messageType int, services []shipapi.RemoteMdnsService) error {
+func (websocketClient *WebsocketClient) sendServiceList(messageType int, services []shipapi.RemoteMdnsService) {
 	answer := Message{
 		Type:        messageType,
 		ServiceList: services}
 
-	return websocketClient.sendMessage(answer)
+	websocketClient.sendMessage(answer)
 }
 
-func (websocketClient *WebsocketClient) sendEntityInfo(messageType int, remoteInfos map[string]RemoteInfo) error {
+func (websocketClient *WebsocketClient) sendEntityInfo(messageType int, remoteInfos map[string]RemoteInfo) {
 	websocketClient.mutex2.Lock()
 	defer websocketClient.mutex2.Unlock()
 
@@ -141,10 +142,10 @@ func (websocketClient *WebsocketClient) sendEntityInfo(messageType int, remoteIn
 		Type:        messageType,
 		EntityInfos: entityInfos}
 
-	return websocketClient.sendMessage(answer)
+	websocketClient.sendMessage(answer)
 }
 
-func (websocketClient *WebsocketClient) sendUseCaseInfo(messageType int, useCaseInfos map[string][]UseCaseInfo) error {
+func (websocketClient *WebsocketClient) sendUseCaseInfo(messageType int, useCaseInfos map[string][]UseCaseInfo) {
 	websocketClient.mutex2.Lock()
 	defer websocketClient.mutex2.Unlock()
 
@@ -152,5 +153,5 @@ func (websocketClient *WebsocketClient) sendUseCaseInfo(messageType int, useCase
 		Type:         messageType,
 		UseCaseInfos: useCaseInfos}
 
-	return websocketClient.sendMessage(answer)
+	websocketClient.sendMessage(answer)
 }
