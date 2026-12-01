@@ -156,8 +156,7 @@ func (h *controlbox) run() {
 	h.myService.SetLogging(h)
 
 	if err = h.myService.Setup(); err != nil {
-		fmt.Println(err)
-		return
+		log.Fatal(err)
 	}
 
 	// trust every remote service, as the old SetTrusted-on-discovery did.
@@ -166,26 +165,27 @@ func (h *controlbox) run() {
 
 	localEntity := h.myService.LocalDevice().EntityForType(model.EntityTypeTypeGridGuard)
 	h.uclpc = lpc.NewLPC(localEntity, h.OnLPCEvent)
-	h.myService.AddUseCase(h.uclpc)
-
 	h.uclpp = lpp.NewLPP(localEntity, h.OnLPPEvent)
-	h.myService.AddUseCase(h.uclpp)
-
 	h.ucmgcp = mgcp.NewMGCP(localEntity, h.OnMGCPEvent)
-	h.myService.AddUseCase(h.ucmgcp)
-
 	h.ucmpc = mpc.NewMPC(localEntity, h.OnMPCEvent)
-	h.myService.AddUseCase(h.ucmpc)
+
+	for _, uc := range []api.UseCaseInterface{h.uclpc, h.uclpp, h.ucmgcp, h.ucmpc} {
+		if err := h.myService.AddUseCase(uc); err != nil {
+			log.Fatal(err)
+		}
+	}
 
 	h.remoteInfos = map[string]RemoteInfo{}
 	h.useCaseInfos = map[string][]UseCaseInfo{}
 
-	h.myService.Start()
+	if err := h.myService.Start(); err != nil {
+		log.Fatal(err)
+	}
 }
 
 // EEBUSServiceHandler
 
-func (h *controlbox) RemoteServiceConnected(service api.ServiceInterface, identity shipapi.ServiceIdentity) {
+func (h *controlbox) RemoteServiceConnected(_ api.ServiceInterface, identity shipapi.ServiceIdentity) {
 	fmt.Println("RemoteServiceConnected: " + identity.SKI)
 
 	h.mutex.Lock()
@@ -196,7 +196,7 @@ func (h *controlbox) RemoteServiceConnected(service api.ServiceInterface, identi
 	frontend.sendText(SelectService, identity.SKI)
 }
 
-func (h *controlbox) RemoteServiceDisconnected(service api.ServiceInterface, identity shipapi.ServiceIdentity) {
+func (h *controlbox) RemoteServiceDisconnected(_ api.ServiceInterface, identity shipapi.ServiceIdentity) {
 	fmt.Println("RemoteServiceDisconnected: " + identity.SKI)
 
 	h.mutex.Lock()
@@ -206,7 +206,7 @@ func (h *controlbox) RemoteServiceDisconnected(service api.ServiceInterface, ide
 	frontend.sendNotification("", ServiceListChanged, "")
 }
 
-func (h *controlbox) VisibleRemoteMdnsServicesUpdated(service api.ServiceInterface, entries []shipapi.RemoteMdnsService) {
+func (h *controlbox) VisibleRemoteMdnsServicesUpdated(_ api.ServiceInterface, entries []shipapi.RemoteMdnsService) {
 	fmt.Print("VisibleRemoteMdnsServicesUpdated, count: ")
 	fmt.Println(len(entries))
 
@@ -221,7 +221,7 @@ func (h *controlbox) VisibleRemoteMdnsServicesUpdated(service api.ServiceInterfa
 	frontend.sendNotification("", ServiceListChanged, "")
 }
 
-func (h *controlbox) ServiceUpdated(identity shipapi.ServiceIdentity) {
+func (h *controlbox) ServiceUpdated(_ shipapi.ServiceIdentity) {
 }
 
 func (h *controlbox) ServicePairingDetailUpdate(identity shipapi.ServiceIdentity, detail *shipapi.ConnectionStateDetail) {
@@ -233,15 +233,15 @@ func (h *controlbox) ServicePairingDetailUpdate(identity shipapi.ServiceIdentity
 	frontend.sendNotification("", ServiceListChanged, "")
 }
 
-func (h *controlbox) ServiceAutoTrusted(service api.ServiceInterface, identity shipapi.ServiceIdentity) {
+func (h *controlbox) ServiceAutoTrusted(_ api.ServiceInterface, identity shipapi.ServiceIdentity) {
 	fmt.Println("ServiceAutoTrusted: " + identity.ShipID)
 }
 
-func (h *controlbox) ServiceAutoTrustFailed(service api.ServiceInterface, identity shipapi.ServiceIdentity, reason error) {
+func (h *controlbox) ServiceAutoTrustFailed(_ api.ServiceInterface, identity shipapi.ServiceIdentity, reason error) {
 	fmt.Println("ServiceAutoTrustFailed: "+identity.ShipID+":", reason)
 }
 
-func (h *controlbox) ServiceAutoTrustRemoved(service api.ServiceInterface, identity shipapi.ServiceIdentity, reason string) {
+func (h *controlbox) ServiceAutoTrustRemoved(_ api.ServiceInterface, identity shipapi.ServiceIdentity, reason string) {
 	fmt.Println("ServiceAutoTrustRemoved: " + identity.ShipID + ": " + reason)
 }
 
@@ -290,7 +290,7 @@ func (h *controlbox) updateUseCaseInfos(ski string, device spineapi.DeviceRemote
 // LPC Event Handler
 
 func (h *controlbox) sendConsumptionLimit(entity spineapi.EntityRemoteInterface) {
-	resultCB := func(msg model.ResultDataType, msgCounter model.MsgCounterType) {
+	resultCB := func(msg model.ResultDataType, _ model.MsgCounterType) {
 		if *msg.ErrorNumber == model.ErrorNumberTypeNoError {
 			fmt.Println("Consumption limit accepted.")
 		} else {
@@ -321,17 +321,6 @@ func (h *controlbox) sendConsumptionFailsafeDuration(entity spineapi.EntityRemot
 		return
 	}
 	fmt.Println("Sent consumption failsafe duration to", entity.Device().Ski(), "with msgCounter", msgCounter)
-}
-
-func (h *controlbox) readConsumptionNominalMax(entity spineapi.EntityRemoteInterface) {
-	nominal, err := h.uclpc.ConsumptionNominalMax(entity)
-
-	if err != nil {
-		fmt.Println("Failed to get consumption nominal max", err)
-		return
-	}
-
-	frontend.sendValue(entity.Device().Ski(), GetConsumptionNominalMax, "LPC", nominal)
 }
 
 func (h *controlbox) OnLPCEvent(ski string, device spineapi.DeviceRemoteInterface, entity spineapi.EntityRemoteInterface, event api.EventType) {
@@ -399,7 +388,6 @@ func (h *controlbox) OnLPCEvent(ski string, device spineapi.DeviceRemoteInterfac
 		// TODO
 	// case lpc.DataUpdateHeartbeat:
 	// 	if ski == remoteSki {
-	// 		h.readConsumptionNominalMax(entity)
 	// 		frontend.sendNotification(ski, GetConsumptionHeartbeat, "LPC")
 	// 	}
 	default:
@@ -410,7 +398,7 @@ func (h *controlbox) OnLPCEvent(ski string, device spineapi.DeviceRemoteInterfac
 // LPP Event Handler
 
 func (h *controlbox) sendProductionLimit(entity spineapi.EntityRemoteInterface) {
-	resultCB := func(msg model.ResultDataType, msgCounter model.MsgCounterType) {
+	resultCB := func(msg model.ResultDataType, _ model.MsgCounterType) {
 		if *msg.ErrorNumber == model.ErrorNumberTypeNoError {
 			fmt.Println("Production limit accepted.")
 		} else {
@@ -441,17 +429,6 @@ func (h *controlbox) sendProductionFailsafeDuration(entity spineapi.EntityRemote
 		return
 	}
 	fmt.Println("Sent production failsafe duration to", entity.Device().Ski(), "with msgCounter", msgCounter)
-}
-
-func (h *controlbox) readProductionNominalMax(entity spineapi.EntityRemoteInterface) {
-	nominal, err := h.uclpp.ProductionNominalMax(entity)
-
-	if err != nil {
-		fmt.Println("Failed to get production nominal max", err)
-		return
-	}
-
-	frontend.sendValue(entity.Device().Ski(), GetProductionNominalMax, "LPP", nominal)
 }
 
 func (h *controlbox) OnLPPEvent(ski string, device spineapi.DeviceRemoteInterface, entity spineapi.EntityRemoteInterface, event api.EventType) {
@@ -520,7 +497,6 @@ func (h *controlbox) OnLPPEvent(ski string, device spineapi.DeviceRemoteInterfac
 		// TODO
 	// case lpp.DataUpdateHeartbeat:
 	// 	if ski == remoteSki {
-	// 		h.readProductionNominalMax(entity)
 	// 		frontend.sendNotification(ski, GetProductionHeartbeat, "LPP")
 	// 	}
 	default:
