@@ -207,12 +207,12 @@ func serveWs(h *controlbox, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	frontend = WebsocketClient{
-		websocket: ws}
+	frontend.setConn(ws)
 
+	h.mutex.Lock()
 	frontend.sendServiceList(GetServiceList, h.currentRemoteServices)
-
 	sendData(h, "", "")
+	h.mutex.Unlock()
 
 	if err := reader(h, ws); err != nil {
 		log.Println(err)
@@ -232,94 +232,101 @@ func reader(h *controlbox, ws *websocket.Conn) error {
 			return err
 		}
 
-		switch data.Type {
-		case GetServiceList:
-			frontend.sendServiceList(GetServiceList, h.currentRemoteServices)
-		case SelectService:
-			remoteSki = data.Text
-
-			info, exists := h.remoteInfos[remoteSki]
-			if !exists {
-				connected, exists2 := h.isConnected[remoteSki]
-				if !exists2 || !connected {
-					// TODO
-					// fingerprint and shipID are optional, but should be provided if available
-					h.myService.RegisterRemoteService(shipapi.NewServiceIdentity(remoteSki, "", ""))
-				}
-			} else if info.Device != nil {
-				for _, entity := range info.Device.Entities() {
-					readData(h, entity, nil)
-				}
-			}
-		case GetEntityInfos:
-			if nil != h.remoteInfos {
-				frontend.sendEntityInfo(GetEntityInfos, h.remoteInfos)
-			}
-		case GetUseCaseInfos:
-			if nil != h.remoteInfos {
-				frontend.sendUseCaseInfo(GetUseCaseInfos, h.useCaseInfos)
-			}
-		case GetAllData:
-			sendData(h, data.SKI, data.Text)
-		case SetConsumptionLimit:
-			var limit = data.Limit
-
-			h.consumptionLimits.IsActive = limit.IsActive
-			h.consumptionLimits.Value = limit.Value
-			h.consumptionLimits.Duration = limit.Duration * time.Second
-
-			for _, remoteEntityScenario := range h.uclpc.RemoteEntitiesScenarios() {
-				h.sendConsumptionLimit(remoteEntityScenario.Entity)
-			}
-		case SetProductionLimit:
-			var limit = data.Limit
-
-			h.productionLimits.IsActive = limit.IsActive
-			h.productionLimits.Value = limit.Value
-			h.productionLimits.Duration = limit.Duration * time.Second
-
-			for _, remoteEntityScenario := range h.uclpp.RemoteEntitiesScenarios() {
-				h.sendProductionLimit(remoteEntityScenario.Entity)
-			}
-		case SetConsumptionFailsafeValue:
-			var limit = data.Value
-
-			h.consumptionFailsafeLimits.Value = limit
-
-			for _, remoteEntityScenario := range h.uclpc.RemoteEntitiesScenarios() {
-				h.sendConsumptionFailsafeLimit(remoteEntityScenario.Entity)
-			}
-		case SetConsumptionFailsafeDuration:
-			var limit = data.Value
-
-			h.consumptionFailsafeLimits.Duration = time.Duration(limit) * time.Second
-
-			for _, remoteEntityScenario := range h.uclpc.RemoteEntitiesScenarios() {
-				h.sendConsumptionFailsafeDuration(remoteEntityScenario.Entity)
-			}
-		case SetProductionFailsafeValue:
-			var limit = data.Value
-
-			h.productionFailsafeLimits.Value = limit
-
-			for _, remoteEntityScenario := range h.uclpp.RemoteEntitiesScenarios() {
-				h.sendProductionFailsafeLimit(remoteEntityScenario.Entity)
-			}
-		case SetProductionFailsafeDuration:
-			var limit = data.Value
-
-			h.productionFailsafeLimits.Duration = time.Duration(limit) * time.Second
-
-			for _, remoteEntityScenario := range h.uclpp.RemoteEntitiesScenarios() {
-				h.sendProductionFailsafeDuration(remoteEntityScenario.Entity)
-			}
-			// TODO
-			// case StopConsumptionHeartbeat:
-			// 	h.uclpc.StopHeartbeat()
-			// case StartConsumptionHeartbeat:
-			// 	h.uclpc.StartHeartbeat()
-		}
-
+		h.handle(data)
 		frontend.sendNotification("", Acknowledge, "")
+	}
+}
+
+// handle applies a frontend message; state is shared with the EEBUS callbacks
+func (h *controlbox) handle(data Message) {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
+	switch data.Type {
+	case GetServiceList:
+		frontend.sendServiceList(GetServiceList, h.currentRemoteServices)
+	case SelectService:
+		remoteSki = data.Text
+
+		info, exists := h.remoteInfos[remoteSki]
+		if !exists {
+			connected, exists2 := h.isConnected[remoteSki]
+			if !exists2 || !connected {
+				// TODO
+				// fingerprint and shipID are optional, but should be provided if available
+				h.myService.RegisterRemoteService(shipapi.NewServiceIdentity(remoteSki, "", ""))
+			}
+		} else if info.Device != nil {
+			for _, entity := range info.Device.Entities() {
+				readData(h, entity, nil)
+			}
+		}
+	case GetEntityInfos:
+		if nil != h.remoteInfos {
+			frontend.sendEntityInfo(GetEntityInfos, h.remoteInfos)
+		}
+	case GetUseCaseInfos:
+		if nil != h.remoteInfos {
+			frontend.sendUseCaseInfo(GetUseCaseInfos, h.useCaseInfos)
+		}
+	case GetAllData:
+		sendData(h, data.SKI, data.Text)
+	case SetConsumptionLimit:
+		var limit = data.Limit
+
+		h.consumptionLimits.IsActive = limit.IsActive
+		h.consumptionLimits.Value = limit.Value
+		h.consumptionLimits.Duration = limit.Duration * time.Second
+
+		for _, remoteEntityScenario := range h.uclpc.RemoteEntitiesScenarios() {
+			h.sendConsumptionLimit(remoteEntityScenario.Entity)
+		}
+	case SetProductionLimit:
+		var limit = data.Limit
+
+		h.productionLimits.IsActive = limit.IsActive
+		h.productionLimits.Value = limit.Value
+		h.productionLimits.Duration = limit.Duration * time.Second
+
+		for _, remoteEntityScenario := range h.uclpp.RemoteEntitiesScenarios() {
+			h.sendProductionLimit(remoteEntityScenario.Entity)
+		}
+	case SetConsumptionFailsafeValue:
+		var limit = data.Value
+
+		h.consumptionFailsafeLimits.Value = limit
+
+		for _, remoteEntityScenario := range h.uclpc.RemoteEntitiesScenarios() {
+			h.sendConsumptionFailsafeLimit(remoteEntityScenario.Entity)
+		}
+	case SetConsumptionFailsafeDuration:
+		var limit = data.Value
+
+		h.consumptionFailsafeLimits.Duration = time.Duration(limit) * time.Second
+
+		for _, remoteEntityScenario := range h.uclpc.RemoteEntitiesScenarios() {
+			h.sendConsumptionFailsafeDuration(remoteEntityScenario.Entity)
+		}
+	case SetProductionFailsafeValue:
+		var limit = data.Value
+
+		h.productionFailsafeLimits.Value = limit
+
+		for _, remoteEntityScenario := range h.uclpp.RemoteEntitiesScenarios() {
+			h.sendProductionFailsafeLimit(remoteEntityScenario.Entity)
+		}
+	case SetProductionFailsafeDuration:
+		var limit = data.Value
+
+		h.productionFailsafeLimits.Duration = time.Duration(limit) * time.Second
+
+		for _, remoteEntityScenario := range h.uclpp.RemoteEntitiesScenarios() {
+			h.sendProductionFailsafeDuration(remoteEntityScenario.Entity)
+		}
+		// TODO
+		// case StopConsumptionHeartbeat:
+		// 	h.uclpc.StopHeartbeat()
+		// case StartConsumptionHeartbeat:
+		// 	h.uclpc.StartHeartbeat()
 	}
 }

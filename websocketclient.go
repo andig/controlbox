@@ -17,13 +17,20 @@ type WebsocketClient struct {
 	mutex2    sync.Mutex
 }
 
+func (websocketClient *WebsocketClient) setConn(ws *websocket.Conn) {
+	websocketClient.mutex.Lock()
+	defer websocketClient.mutex.Unlock()
+
+	websocketClient.websocket = ws
+}
+
 func (websocketClient *WebsocketClient) sendMessage(msg interface{}) error {
+	websocketClient.mutex.Lock()
+	defer websocketClient.mutex.Unlock()
+
 	if websocketClient.websocket == nil {
 		return errors.New("no frontend connected")
 	}
-
-	websocketClient.mutex.Lock()
-	defer websocketClient.mutex.Unlock()
 
 	err := websocketClient.websocket.WriteJSON(msg)
 	if err != nil {

@@ -21,11 +21,11 @@ import (
 	"github.com/enbility/eebus-go/usecases/ma/mgcp"
 	"github.com/enbility/eebus-go/usecases/ma/mpc"
 	shipapi "github.com/enbility/ship-go/api"
-	"github.com/joho/godotenv"
-	_ "github.com/joho/godotenv/autoload"
 	"github.com/enbility/ship-go/cert"
 	spineapi "github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
+	"github.com/joho/godotenv"
+	_ "github.com/joho/godotenv/autoload"
 )
 
 type failsafeLimits struct {
@@ -186,16 +186,22 @@ func (h *controlbox) run() {
 // EEBUSServiceHandler
 
 func (h *controlbox) RemoteServiceConnected(service api.ServiceInterface, identity shipapi.ServiceIdentity) {
-	remoteSki = identity.SKI
 	fmt.Println("RemoteServiceConnected: " + identity.SKI)
+
+	h.mutex.Lock()
+	remoteSki = identity.SKI
 	h.isConnected[identity.SKI] = true
+	h.mutex.Unlock()
 
 	frontend.sendText(SelectService, identity.SKI)
 }
 
 func (h *controlbox) RemoteServiceDisconnected(service api.ServiceInterface, identity shipapi.ServiceIdentity) {
 	fmt.Println("RemoteServiceDisconnected: " + identity.SKI)
+
+	h.mutex.Lock()
 	h.isConnected[identity.SKI] = false
+	h.mutex.Unlock()
 
 	frontend.sendNotification("", ServiceListChanged, "")
 }
@@ -208,7 +214,9 @@ func (h *controlbox) VisibleRemoteMdnsServicesUpdated(service api.ServiceInterfa
 		fmt.Println("Remote SKI: " + element.Ski)
 	}
 
+	h.mutex.Lock()
 	h.currentRemoteServices = entries
+	h.mutex.Unlock()
 
 	frontend.sendNotification("", ServiceListChanged, "")
 }
@@ -217,7 +225,11 @@ func (h *controlbox) ServiceUpdated(identity shipapi.ServiceIdentity) {
 }
 
 func (h *controlbox) ServicePairingDetailUpdate(identity shipapi.ServiceIdentity, detail *shipapi.ConnectionStateDetail) {
-	if identity.SKI == remoteSki && detail.State() == shipapi.ConnectionStateRemoteDeniedTrust {
+	h.mutex.Lock()
+	selected := identity.SKI == remoteSki
+	h.mutex.Unlock()
+
+	if selected && detail.State() == shipapi.ConnectionStateRemoteDeniedTrust {
 		fmt.Println("The remote service denied trust. Exiting.")
 		h.myService.CancelPairing(identity)
 		h.myService.UnregisterRemoteService(identity)
@@ -243,9 +255,13 @@ func (h *controlbox) ServiceAutoTrustRemoved(service api.ServiceInterface, ident
 func (h *controlbox) updateEntityInfos(ski string, device spineapi.DeviceRemoteInterface, uc string) {
 	info, exists := h.remoteInfos[ski]
 	if !exists {
-		indx := slices.IndexFunc(h.currentRemoteServices, func(v shipapi.RemoteMdnsService) bool { return v.Ski == ski })
+		// a connected device may be missing from the current mDNS list
+		var svc shipapi.RemoteMdnsService
+		if indx := slices.IndexFunc(h.currentRemoteServices, func(v shipapi.RemoteMdnsService) bool { return v.Ski == ski }); indx >= 0 {
+			svc = h.currentRemoteServices[indx]
+		}
 		h.remoteInfos[ski] = RemoteInfo{
-			Service:  h.currentRemoteServices[indx],
+			Service:  svc,
 			Device:   device,
 			UseCases: []string{uc},
 		}
@@ -331,14 +347,14 @@ func (h *controlbox) OnLPCEvent(ski string, device spineapi.DeviceRemoteInterfac
 	}
 
 	fmt.Println("--> LPC Event: " + string(event) + " from " + ski)
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
 	connected, exists := h.isConnected[ski]
 	if !exists || !connected {
 		fmt.Println("--> but not connected")
 		return
 	}
-
-	h.mutex.Lock()
-	defer h.mutex.Unlock()
 
 	h.updateEntityInfos(ski, device, "LPC")
 	frontend.sendEntityInfo(GetEntityInfos, h.remoteInfos)
@@ -451,14 +467,14 @@ func (h *controlbox) OnLPPEvent(ski string, device spineapi.DeviceRemoteInterfac
 	}
 
 	fmt.Println("--> LPP Event: " + string(event) + " from " + ski)
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
 	connected, exists := h.isConnected[ski]
 	if !exists || !connected {
 		fmt.Println("--> but not connected")
 		return
 	}
-
-	h.mutex.Lock()
-	defer h.mutex.Unlock()
 
 	h.updateEntityInfos(ski, device, "LPP")
 	frontend.sendEntityInfo(GetEntityInfos, h.remoteInfos)
@@ -525,14 +541,14 @@ func (h *controlbox) OnMGCPEvent(ski string, device spineapi.DeviceRemoteInterfa
 	}
 
 	fmt.Println("--> MGCP Event: " + string(event) + " from " + ski)
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
 	connected, exists := h.isConnected[ski]
 	if !exists || !connected {
 		fmt.Println("--> but not connected")
 		return
 	}
-
-	h.mutex.Lock()
-	defer h.mutex.Unlock()
 
 	h.updateEntityInfos(ski, device, "MGCP")
 	frontend.sendEntityInfo(GetEntityInfos, h.remoteInfos)
@@ -580,14 +596,14 @@ func (h *controlbox) OnMPCEvent(ski string, device spineapi.DeviceRemoteInterfac
 	}
 
 	fmt.Println("--> MPC Event: " + string(event) + " from " + ski)
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+
 	connected, exists := h.isConnected[ski]
 	if !exists || !connected {
 		fmt.Println("--> but not connected")
 		return
 	}
-
-	h.mutex.Lock()
-	defer h.mutex.Unlock()
 
 	h.updateEntityInfos(ski, device, "MPC")
 	frontend.sendEntityInfo(GetEntityInfos, h.remoteInfos)
